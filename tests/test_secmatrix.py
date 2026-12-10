@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -74,7 +75,8 @@ class TestCore(unittest.TestCase):
 
     def test_skills_load(self) -> None:
         skills = secmatrix.load_skills()
-        self.assertEqual(len(skills), 19)
+        self.assertEqual(len(skills), 20)
+        self.assertIn("source-vuln-hunting", {s.id for s in skills})
         for skill in skills:
             self.assertEqual(skill.id, skill.name)
             self.assertTrue(skill.description)
@@ -97,7 +99,7 @@ class TestCore(unittest.TestCase):
 class TestBuild(unittest.TestCase):
     def test_generated_files_in_sync(self) -> None:
         files = secmatrix.build_files("core", secmatrix.TOOLS)
-        self.assertEqual(len(files), 182)
+        self.assertEqual(len(files), 186)
         for path, content in files.items():
             target = ROOT / path
             self.assertTrue(target.exists(), f"falta {path}")
@@ -106,6 +108,14 @@ class TestBuild(unittest.TestCase):
     def test_no_unresolved_tokens(self) -> None:
         for path, content in secmatrix.build_files("core", secmatrix.TOOLS).items():
             self.assertNotIn(secmatrix.CORE_TOKEN, content, path)
+            self.assertNotIn(secmatrix.TOOLS_TOKEN, content, path)
+
+    def test_tools_prefix(self) -> None:
+        self.assertEqual(secmatrix.tools_prefix("core"), "tools")
+        self.assertEqual(secmatrix.tools_prefix(".sec-agent-matrix/core"), ".sec-agent-matrix/tools")
+        skill = secmatrix.build_files("core", ["claude"])[".claude/skills/source-vuln-hunting/SKILL.md"]
+        self.assertIn("python3 tools/hallazgos.py unir", skill)
+        self.assertIn("node core/vendor/cloudflare-security-audit/validate-findings.cjs", skill)
 
     def test_build_is_deterministic(self) -> None:
         first = secmatrix.build_files("core", secmatrix.TOOLS)
@@ -136,6 +146,17 @@ class TestBuild(unittest.TestCase):
         self.assertIn('resource: "git log *"', read_only)
         self.assertIn('action: shell\n    resource: "*"\n    effect: allow', sandbox)
         self.assertIn('action: edit\n    resource: "*"\n    effect: allow', writer)
+        # El motor de búsqueda: validadores vendorizados (solo leen) y hallazgos.py
+        # (solo escribe bajo reports/). Nada más se abre.
+        for command in (
+            "node core/vendor/cloudflare-security-audit/validate-findings.cjs *",
+            "node core/vendor/cloudflare-security-audit/validate-coverage-ledger.cjs *",
+            "python3 tools/vendor_cloudflare.py --verificar",
+            "python3 tools/hallazgos.py *",
+        ):
+            self.assertIn(f'action: shell\n    resource: "{command}"\n    effect: allow', read_only)
+        self.assertNotIn('resource: "node *"', read_only)
+        self.assertNotIn('resource: "python3 *"', read_only)
 
     def test_generated_opencode_commands_wire_orchestrator(self) -> None:
         files = secmatrix.build_files("core", ["opencode"])
@@ -203,6 +224,21 @@ class TestInstall(unittest.TestCase):
         self.assertIn(".sec-agent-matrix/core/ethics/ETHICAL_DIRECTIVE.md", agent)
         self.assertNotIn(secmatrix.CORE_TOKEN, agent)
 
+        # Motor de búsqueda: copia vendorizada, herramientas y rutas reescritas.
+        for name in secmatrix.INSTALLED_TOOLS:
+            self.assertTrue((self.tmp / ".sec-agent-matrix/tools" / name).is_file(), name)
+        engine = (self.tmp / ".claude/skills/source-vuln-hunting/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("python3 .sec-agent-matrix/tools/hallazgos.py unir", engine)
+        self.assertIn("node .sec-agent-matrix/core/vendor/cloudflare-security-audit/validate-findings.cjs", engine)
+        self.assertNotIn(secmatrix.TOOLS_TOKEN, engine)
+        check = subprocess.run(
+            [sys.executable, str(self.tmp / ".sec-agent-matrix/tools/vendor_cloudflare.py"), "--verificar"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
         agents_md = (self.tmp / "AGENTS.md").read_text(encoding="utf-8")
         self.assertEqual(agents_md.count("<!-- sec-agent-matrix:begin -->"), 1)
 
@@ -215,6 +251,19 @@ class TestInstall(unittest.TestCase):
             (self.tmp / "AGENTS.md").read_text(encoding="utf-8").count("<!-- sec-agent-matrix:begin -->"),
             1,
         )
+
+    def test_install_refuses_tampered_vendor_copy(self) -> None:
+        original = secmatrix.vendor_errors
+        secmatrix.vendor_errors = lambda root: ["core/vendor/x: el SHA-256 no coincide"]
+        try:
+            args = Namespace(
+                target=str(self.tmp), tools="claude", force=False, dry_run=False, prune=False, no_rules=True
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(secmatrix.cmd_install(args), 1)
+        finally:
+            secmatrix.vendor_errors = original
+        self.assertFalse((self.tmp / ".sec-agent-matrix").exists())
 
     def test_install_env_targets_project_root_when_dockerfile_exists(self) -> None:
         (self.tmp / "Dockerfile").write_text("FROM scratch\n", encoding="utf-8")

@@ -62,6 +62,18 @@ permissions:
   - action: shell
     resource: "bandit *"
     effect: allow
+  - action: shell
+    resource: "node core/vendor/cloudflare-security-audit/validate-findings.cjs *"
+    effect: allow
+  - action: shell
+    resource: "node core/vendor/cloudflare-security-audit/validate-coverage-ledger.cjs *"
+    effect: allow
+  - action: shell
+    resource: "python3 tools/vendor_cloudflare.py --verificar"
+    effect: allow
+  - action: shell
+    resource: "python3 tools/hallazgos.py *"
+    effect: allow
 ---
 
 # Role: Cross-Site Scripting Analyst

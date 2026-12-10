@@ -6,6 +6,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -280,14 +281,37 @@ class TestCli(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def en_tmp(self) -> None:
+        previo = os.getcwd()
+        os.chdir(self.tmp)
+        self.addCleanup(os.chdir, previo)
+
     def test_unir_y_sarif_a_archivo(self) -> None:
-        unidos = self.tmp / "unidos.json"
-        sarif = self.tmp / "resultado.sarif"
+        self.en_tmp()
+        (self.tmp / "reports" / "eng").mkdir(parents=True)
+        unidos = Path("reports/eng/unidos.json")
+        sarif = Path("reports/eng/resultado.sarif")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(hallazgos.main(["unir", str(RUN1), str(RUN2), "-o", str(unidos)]), 0)
             self.assertEqual(hallazgos.main(["sarif", str(unidos), "-o", str(sarif)]), 0)
-        datos = json.loads(sarif.read_text(encoding="utf-8"))
+        datos = json.loads((self.tmp / sarif).read_text(encoding="utf-8"))
         self.assertEqual(datos["version"], "2.1.0")
+
+    def test_salida_solo_dentro_de_reports(self) -> None:
+        # Los agentes de solo lectura pueden usar la herramienta: -o no escribe fuera de reports/.
+        self.en_tmp()
+        (self.tmp / "reports").mkdir()
+        for destino in ("fuera.json", "reports/../fuera.json", str(self.tmp / "fuera.json"), "src/reports/x.json"):
+            stderr = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+                self.assertEqual(hallazgos.main(["unir", str(RUN1), "-o", destino]), 1, destino)
+            self.assertIn("reports/", stderr.getvalue())
+        self.assertFalse((self.tmp / "fuera.json").exists())
+        enlace = self.tmp / "reports" / "enlace.json"
+        enlace.symlink_to(self.tmp / "fuera.json")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(hallazgos.main(["unir", str(RUN1), "-o", "reports/enlace.json"]), 1)
+        self.assertFalse((self.tmp / "fuera.json").exists())
 
     def test_error_claro_con_entrada_invalida(self) -> None:
         malo = self.tmp / "malo.json"

@@ -26,6 +26,9 @@ Uso:
     python3 tools/hallazgos.py sarif reports/HALLAZGOS_UNIDOS.json -o reports/hallazgos.sarif
     python3 tools/hallazgos.py recall run-1/findings.json --esperados tests/bench/demo-target.json
 
+``-o`` solo escribe bajo ``./reports/`` (la autoridad de las Fases 1 y 2); para
+otro destino usa la salida estándar (``> archivo``).
+
 Sin dependencias: solo la biblioteca estándar. No abre los archivos citados por
 los hallazgos ni hace peticiones de red: solo lee las entradas indicadas.
 """
@@ -781,10 +784,32 @@ def _texto_recall(r: dict) -> str:
 # --------------------------------------------------------------------------
 
 
+def destino_permitido(salida: str) -> Path:
+    """``-o`` solo escribe bajo ``./reports/`` (sin symlinks ni escapes).
+
+    Así la herramienta respeta la autoridad de las Fases 1 y 2 ("solo
+    lectura + reports/") y puede habilitarse a los agentes de solo lectura.
+    Para otro destino, usa la salida estándar.
+    """
+    base = (Path.cwd() / "reports").resolve()
+    crudo = Path(salida)
+    if crudo.is_absolute() or ".." in crudo.parts or not crudo.parts or crudo.parts[0] != "reports":
+        raise ErrorHallazgos(f"-o debe ser una ruta relativa bajo reports/: {salida}")
+    destino = Path.cwd() / crudo
+    if destino.is_symlink():
+        raise ErrorHallazgos(f"-o apunta a un symlink: {salida} (la salida debe quedar bajo reports/)")
+    padre = destino.parent.resolve()
+    if padre != base and base not in padre.parents:
+        raise ErrorHallazgos(f"-o sale de reports/ por un symlink: {salida}")
+    return padre / destino.name
+
+
 def _escribir(datos: dict, salida: str | None) -> None:
     texto = json.dumps(datos, indent=2, ensure_ascii=False) + "\n"
     if salida:
-        Path(salida).write_text(texto, encoding="utf-8")
+        destino = destino_permitido(salida)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(texto, encoding="utf-8")
     else:
         sys.stdout.write(texto)
 
