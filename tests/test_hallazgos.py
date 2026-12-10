@@ -127,6 +127,25 @@ class TestUnir(unittest.TestCase):
         self.assertEqual(registros[("app.py", 152, "xss")]["apariciones"], 1)
         self.assertEqual(registros[("app.py", 162, "access-control")]["apariciones"], 1)
 
+    def test_completa_la_severidad_desde_otro_reporte(self) -> None:
+        sast = hallazgos.normalizar_simple({"id": "S-01", "archivo": "x.py", "linea": 3, "cwe": "CWE-89"}, "sast")
+        triage = hallazgos.normalizar_simple(
+            {"id": "V-01", "archivo": "x.py", "linea": 3, "cwe": "CWE-89", "severidad": "Alta"}, "triage"
+        )
+        (unido,) = hallazgos.unir_registros([[sast], [triage]], ["sast", "triage"])["hallazgos"]
+        self.assertEqual(unido["severidad"], "high")
+        self.assertEqual(sorted(unido["ids_relacionados"]), ["S-01", "V-01"])
+
+    def test_needs_validation_no_recibe_severidad(self) -> None:
+        nv = next(r for r in hallazgos.cargar(RUN1) if r["veredicto"] == "needs_validation")
+        otro = hallazgos.normalizar_simple(
+            {"id": "V-09", "archivo": "app.py", "linea": 179, "clase": "info-disclosure", "severidad": "Alta"}, "triage"
+        )
+        (unido,) = hallazgos.unir_registros([[nv], [otro]], ["run-1", "triage"])["hallazgos"]
+        self.assertEqual(unido["veredicto"], "needs_validation")
+        self.assertIsNone(unido["severidad"])
+        self.assertEqual(unido["apariciones"], 2)
+
     def test_misma_linea_distinta_clase_no_se_une(self) -> None:
         a = hallazgos.normalizar_simple({"id": "A", "archivo": "x.py", "linea": 3, "clase": "sqli"}, "a")
         b = hallazgos.normalizar_simple({"id": "B", "archivo": "x.py", "linea": 3, "clase": "xss"}, "b")

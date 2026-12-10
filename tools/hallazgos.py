@@ -535,6 +535,15 @@ def unir_registros(listas: list[list[dict]], fuentes: list[str], tolerancia: int
     unidos = []
     for miembros in grupos.values():
         mejor = dict(_mejor(miembros))
+        # Completa lo que el mejor registro no trae (p. ej. la severidad que
+        # asignó triage a un hallazgo que el SAST reportó sin ella). Un
+        # needs_validation no recibe severidad: así lo define el motor.
+        if not mejor.get("severidad") and mejor["veredicto"] in ("confirmed", "unverified"):
+            sevs = [m["severidad"] for m in miembros if m.get("severidad") and m["veredicto"] != "rejected"]
+            if sevs:
+                mejor["severidad"] = max(sevs, key=lambda s: _RANGO_SEV[s])
+        if not mejor.get("cwe"):
+            mejor["cwe"] = next((m["cwe"] for m in miembros if m.get("cwe")), None)
         pasadas = sorted({p for m in miembros for p in (m.get("pasadas") or [m["fuente"]])})
         veredictos: dict[str, str] = {}
         for m in miembros:
