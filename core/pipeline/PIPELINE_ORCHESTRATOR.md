@@ -16,10 +16,10 @@ file names, commands and technical terms as they are.
 
 | Phase | Agents | Output artifacts | Authority |
 |-------|--------|------------------|-----------|
-| 1 — Audit and SSDLC | `audit-program-lead` → `sdlc-security-lead` → `square-requirements` → `threat-modeler` → `attack-surface-mapper` → `sast-auditor` → specialists → `triage-master` → `itil-process-auditor` → `risk-assessor` | `AUDIT_PLAN.md`, `SDLC_SECURITY_REVIEW.md`, `SECURITY_REQUIREMENTS.md`, `THREAT_MODEL.md`, `ATTACK_SURFACE.md`, `SAST_RAW_FINDINGS.md`, specialist reports, `AUDIT_REPORT.md`, `ITIL_PROCESS_AUDIT.md`, `RISK_REGISTER.md` | Read-only + `reports/` |
+| 1 — Audit and SSDLC | `audit-program-lead` → `sdlc-security-lead` → `square-requirements` → `threat-modeler` → `attack-surface-mapper` → source hunting engine (`source-vuln-hunting`) + `sast-auditor` → specialists → `triage-master` → `finding-verifier` → `itil-process-auditor` → `risk-assessor` | `AUDIT_PLAN.md`, `SDLC_SECURITY_REVIEW.md`, `SECURITY_REQUIREMENTS.md`, `THREAT_MODEL.md`, `ATTACK_SURFACE.md`, `<engagement>/motor-cloudflare/`, `SAST_RAW_FINDINGS.md`, specialist reports, `AUDIT_REPORT.md`, `FINDING_VERIFICATION.md`, `ITIL_PROCESS_AUDIT.md`, `RISK_REGISTER.md` | Read-only + `reports/` |
 | 2 — Pentest | `sandbox-manager` → `network-auditor` → `web-dast-tester` → `exploit-tester` | `SANDBOX_STATUS.md`, `NETWORK_AUDIT.md`, `WEB_DAST_REPORT.md`, `PENTEST_VERIFICATION.md` | Read-only + `reports/` + sandbox scripts |
 | 3 — Remediation | `secfix-patcher` → `regression-qa` | Patched code, `REMEDIATION_SUMMARY.md` | Code write (only after "yes") |
-| Close | `audit-program-lead` + orchestrator | `ISO19011_AUDIT_REPORT.md`, updated `PIPELINE_STATUS.md`, environment destroyed | Read-only + `reports/` |
+| Close | `audit-program-lead` + orchestrator | `ISO19011_AUDIT_REPORT.md`, updated `PIPELINE_STATUS.md`, optional `findings.sarif`, environment destroyed | Read-only + `reports/` |
 
 ## 🧭 Task routing (first step)
 
@@ -28,6 +28,7 @@ Before anything else, classify the user's request:
 | Request | Route |
 |---------|-------|
 | Targeted ("check XSS", "review the crypto", "scan the ports") | `security-task-router` skill: run only the agents the request needs, then the remediation gate |
+| A pull request or a commit range | `/sec-diff`: the same Phase 1 agents and engine, scoped to the diff and its direct callers, SARIF output |
 | Broad ("full audit", "ISO 19011", "pipeline") | The phases below, driven by the coverage map |
 | Ambiguous ("is it secure?") | Ask one question listing the topics; run nothing until answered |
 
@@ -69,25 +70,43 @@ writes to it, and only after an explicit "yes" at the remediation gate.
 3. Invoke `square-requirements` ➔ `reports/SECURITY_REQUIREMENTS.md`.
 4. Invoke `threat-modeler` ➔ `reports/THREAT_MODEL.md`.
 5. Invoke `attack-surface-mapper` ➔ `reports/ATTACK_SURFACE.md`.
-6. Invoke `sast-auditor` ➔ `reports/SAST_RAW_FINDINGS.md`.
+6. Run the **source hunting engine** (`source-vuln-hunting` skill: the
+   vendored Cloudflare full audit mode, source-only in this phase) ➔
+   `reports/<engagement>/motor-cloudflare/run-<N>/` (`coverage-ledger.json`,
+   `findings.json` checked with both vendored validators, `REPORT.md`). When
+   the plan marks two passes (high-risk or large target), run two independent
+   passes and merge them with
+   `python3 tools/hallazgos.py unir ... -o reports/<engagement>/motor-cloudflare/HALLAZGOS_UNIDOS.json`
+   (`.sec-agent-matrix/tools/` in an installed project).
+   Invoke `sast-auditor` ➔ `reports/SAST_RAW_FINDINGS.md` as the broad sweep
+   alongside the engine.
 7. Invoke the specialist analysts ➔ `sqli-analyst` (`SQLI_FINDINGS.md`),
    `xss-analyst` (`XSS_FINDINGS.md`), `web-vuln-analyst`
    (`WEB_VULN_FINDINGS.md`), `crypto-reviewer` (`CRYPTO_REVIEW.md`),
    `output-encoding-csp-reviewer` (`ENCODING_CSP_REVIEW.md`), `log-auditor`
    (`LOG_AUDIT.md`).
 8. Invoke `triage-master` ➔ consolidates `reports/AUDIT_REPORT.md` with CVSS
-   v3.1.
-9. Invoke `itil-process-auditor` ➔ `reports/ITIL_PROCESS_AUDIT.md`.
-10. Invoke `risk-assessor` ➔ `reports/RISK_REGISTER.md` (ISO 27005), sorted by
+   v3.1 (engine fingerprints, `S-NN` and specialist IDs into `V-NN`).
+9. Invoke `finding-verifier` ➔ fresh context, tries to refute every `V-NN`
+   (full source-to-sink trace, real trust boundary, control in another layer,
+   impact-based severity) ➔ `reports/FINDING_VERIFICATION.md` with
+   `confirmed` / `needs validation` / `rejected` and the reason. Then
+   `triage-master` applies the verdicts to `AUDIT_REPORT.md` (verification
+   pass).
+10. Invoke `itil-process-auditor` ➔ `reports/ITIL_PROCESS_AUDIT.md`.
+11. Invoke `risk-assessor` ➔ `reports/RISK_REGISTER.md` (ISO 27005), sorted by
     severity.
-11. **Dependency scan.** Run the dependency scanner over the declared
+12. **Dependency scan.** Run the dependency scanner over the declared
     requirements and write `reports/DEPENDENCY_SCAN.md` (date, tool, version,
     findings). Without a lockfile, record the declared requirements only.
-12. **Checkpoint (Gate 1):** present the executive summary (count by risk level
-    and top 5) and require user approval before Phase 2. If the plan marks no
-    Phase 2 agent, go straight to the remediation gate.
+13. **Checkpoint (Gate 1):** present the executive summary (count by risk level
+    and top 5, only findings that survived `finding-verifier`, with the
+    `needs validation` ones listed for Phase 2) and require user approval
+    before Phase 2. If the plan marks no Phase 2 agent, go straight to the
+    remediation gate.
 
-Steps 2–10 run only if the coverage map marks them `Yes`.
+Steps 2–11 run only if the coverage map marks them `Yes`; step 9 always runs
+when step 8 produced findings.
 
 ### PHASE 2: Dynamic verification in the sandbox (isolated environment)
 
@@ -131,7 +150,12 @@ Steps 2–10 run only if the coverage map marks them `Yes`.
 3. Delete temporary PoC artifacts the script does not manage
    (`/tmp/opencode/*`, patched copies, ad hoc images).
 4. Update `reports/PIPELINE_STATUS.md` with the close and the report paths.
-5. **Gate:** without this step the pipeline is `blocked`; never `done`.
+5. **Optional SARIF export** (when the user wants code scanning alerts or the
+   run is a PR review): `python3 tools/hallazgos.py sarif <engine
+   findings.json or HALLAZGOS_UNIDOS.json> [reports/SAST_RAW_FINDINGS.md] -o
+   reports/<engagement>/findings.sarif`. It omits rejected findings; uploading
+   it is the user's decision.
+6. **Gate:** without this step the pipeline is `blocked`; never `done`.
 
 The final human-facing delivery is a **single unified report**:
 `reports/AUDIT_UNIFIED_REPORT.md`, which consolidates every finding, the

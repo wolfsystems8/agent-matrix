@@ -37,11 +37,16 @@ gate. Reports and messages go in the user's language.
      become `skipped` with a reason (see skill `iso-audit-lifecycle`).
    - Delegate to `sdlc-security-lead` and, per its choice,
      `square-requirements` and/or `threat-modeler` (skill `sdlc-security`).
-   - Delegate to `attack-surface-mapper` and `sast-auditor`.
+   - Delegate to `attack-surface-mapper`.
+   - Run the source hunting engine (skill `source-vuln-hunting`, vendored
+     Cloudflare full audit mode; two independent passes when the plan says
+     so) and delegate to `sast-auditor`.
    - Delegate to the analysts: `sqli-analyst`, `xss-analyst`,
      `web-vuln-analyst`, `crypto-reviewer`, `output-encoding-csp-reviewer`,
      `log-auditor`.
    - Delegate to `triage-master` → `reports/AUDIT_REPORT.md`.
+   - Delegate to `finding-verifier` → `reports/FINDING_VERIFICATION.md`; then
+     `triage-master` applies the verdicts.
    - Delegate to `itil-process-auditor` → `reports/ITIL_PROCESS_AUDIT.md`.
    - Delegate to `risk-assessor` → `reports/RISK_REGISTER.md` by severity.
    - **Gate 1:** present the count by risk level and the top 5. Ask for
@@ -64,7 +69,8 @@ gate. Reports and messages go in the user's language.
 5. **Mandatory close.** Run `sh core/sandbox/scripts/teardown.sh` and check
    that it prints `teardown: OK` (no containers, networks, volumes or PoC
    images). Update `PIPELINE_STATUS.md` and deliver the single unified report
-   with all findings and recommendations. Without the close, the pipeline is
+   with all findings and recommendations. Optionally export SARIF with
+   `python3 tools/hallazgos.py sarif` (see the orchestrator close). Without the close, the pipeline is
    `blocked`, not `done`.
 
 ## Rules

@@ -85,7 +85,7 @@ class TestCore(unittest.TestCase):
 
     def test_commands_load(self) -> None:
         commands = secmatrix.load_commands()
-        self.assertEqual({c.name for c in commands}, {"sec-task", "sec-iso-audit", "sec-sdlc", "sec-audit", "sec-pentest", "sec-fix", "sec-pipeline"})
+        self.assertEqual({c.name for c in commands}, {"sec-task", "sec-iso-audit", "sec-sdlc", "sec-audit", "sec-diff", "sec-pentest", "sec-fix", "sec-pipeline"})
 
     def test_frontmatter_parser(self) -> None:
         meta, body = secmatrix.parse_frontmatter(
@@ -100,7 +100,7 @@ class TestCore(unittest.TestCase):
 class TestBuild(unittest.TestCase):
     def test_generated_files_in_sync(self) -> None:
         files = secmatrix.build_files("core", secmatrix.TOOLS)
-        self.assertEqual(len(files), 190)
+        self.assertEqual(len(files), 193)
         for path, content in files.items():
             target = ROOT / path
             self.assertTrue(target.exists(), f"falta {path}")
@@ -597,6 +597,54 @@ class TestAuditLifecycle(unittest.TestCase):
         lead = body("04-sdlc-security-lead.md")
         for principle in ("Economy of mechanism", "Complete mediation", "Least privilege", "SQUARE", "STRIDE"):
             self.assertIn(principle, lead)
+
+
+class TestSourceHuntingEngine(unittest.TestCase):
+    """Motor de Cloudflare conectado a la fase 1, al Gate 1, al cierre y a /sec-diff."""
+
+    def test_skill_adapts_full_audit_mode(self) -> None:
+        skill = (ROOT / "core/skills/source-vuln-hunting/SKILL.md").read_text(encoding="utf-8")
+        for text in (
+            "{{CORE}}/vendor/cloudflare-security-audit/SKILL.md",
+            "Full audit mode",
+            "Guidance mode",
+            "reports/ENGAGEMENT_SCOPE.md",
+            "ETHICAL_DIRECTIVE.md",
+            "reports/<engagement>/motor-cloudflare/run-<N>/",
+            "git check-ignore",
+            "validate-findings.cjs",
+            "validate-coverage-ledger.cjs",
+            "two independent passes",
+            "hallazgos.py unir",
+            "triage-master",
+            "finding-verifier",
+            "vendor_cloudflare.py --verificar",
+        ):
+            self.assertIn(text, skill, text)
+
+    def test_pipeline_wires_engine_verifier_and_sarif(self) -> None:
+        pipeline = (ROOT / "core/pipeline/PIPELINE_ORCHESTRATOR.md").read_text(encoding="utf-8")
+        phase1 = pipeline.split("### PHASE 1", 1)[1].split("### PHASE 2", 1)[0]
+        engine = phase1.index("source-vuln-hunting")
+        triage = phase1.index("Invoke `triage-master`")
+        verifier = phase1.index("Invoke `finding-verifier`")
+        gate = phase1.index("Checkpoint (Gate 1)")
+        self.assertLess(engine, triage)
+        self.assertLess(triage, verifier)
+        self.assertLess(verifier, gate)
+        close = pipeline.split("### FINAL PHASE", 1)[1]
+        self.assertIn("hallazgos.py sarif", close)
+        self.assertIn("/sec-diff", pipeline)
+
+    def test_commands_use_engine(self) -> None:
+        for name in ("sec-audit", "sec-pipeline", "sec-diff"):
+            text = (ROOT / "core/commands" / f"{name}.md").read_text(encoding="utf-8")
+            self.assertIn("source-vuln-hunting", text, name)
+            self.assertIn("finding-verifier", text, name)
+        diff = (ROOT / "core/commands/sec-diff.md").read_text(encoding="utf-8")
+        self.assertIn("git diff --name-only", diff)
+        self.assertIn("direct callers", diff)
+        self.assertIn("hallazgos.py sarif", diff)
 
 
 class TestTaskRouter(unittest.TestCase):

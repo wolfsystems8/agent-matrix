@@ -35,9 +35,11 @@ improvement recommendations, written in the user's language.
 3. **Automatic Phase 1 execution.** For every Phase 1 agent marked `Yes`, in
    this order and without asking for confirmation per agent:
    `sdlc-security-lead` → `square-requirements` → `threat-modeler` →
-   `attack-surface-mapper` → `sast-auditor` → `sqli-analyst` → `xss-analyst` →
-   `web-vuln-analyst` → `crypto-reviewer` → `output-encoding-csp-reviewer` →
-   `log-auditor` → `triage-master` → `itil-process-auditor` → `risk-assessor`.
+   `attack-surface-mapper` → source hunting engine (`source-vuln-hunting`) →
+   `sast-auditor` → `sqli-analyst` → `xss-analyst` → `web-vuln-analyst` →
+   `crypto-reviewer` → `output-encoding-csp-reviewer` → `log-auditor` →
+   `triage-master` → `finding-verifier` → `itil-process-auditor` →
+   `risk-assessor`.
    Agents marked `No` become `skipped` in `PIPELINE_STATUS.md` with the plan's
    reason. If an agent fails, mark it `failed` and continue with those that do
    not depend on it.

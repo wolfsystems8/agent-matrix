@@ -521,9 +521,10 @@ task, read and follow `{core}/ethics/ETHICAL_DIRECTIVE.md`.
   A target outside `sandbox_net` is never tested.
 
 Commands (Claude Code, Cursor, OpenCode): `/sec-task`, `/sec-iso-audit`,
-`/sec-sdlc`, `/sec-audit`, `/sec-pentest`, `/sec-fix`, `/sec-pipeline`. In Codex,
-invoke the skills `$security-task-router`, `$iso-audit-lifecycle`,
-`$sdlc-security` or `$security-audit-pipeline`.
+`/sec-sdlc`, `/sec-audit`, `/sec-diff`, `/sec-pentest`, `/sec-fix`,
+`/sec-pipeline`. In Codex, invoke the skills `$security-task-router`,
+`$iso-audit-lifecycle`, `$sdlc-security`, `$source-vuln-hunting` (also for a
+diff) or `$security-audit-pipeline`.
 <!-- sec-agent-matrix:end -->"""
 
 
