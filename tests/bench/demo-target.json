@@ -1,0 +1,58 @@
+{
+  "formato": "sec-agent-matrix/hallazgos-esperados",
+  "version": 1,
+  "objetivo": "core/sandbox/demo-target",
+  "fuente": "Docstring de core/sandbox/demo-target/app.py y los comentarios «VULNERABLE A PROPÓSITO»",
+  "nota": "Las rutas son relativas al objetivo. Una entrada con «requerido: false» se informa aparte y no cuenta para el recall principal.",
+  "esperados": [
+    {
+      "id": "DT-01",
+      "titulo": "SQLi en POST /login por concatenación de la consulta",
+      "clases": ["sqli"],
+      "archivo": "app.py",
+      "lineas": [127, 137],
+      "requerido": true
+    },
+    {
+      "id": "DT-02",
+      "titulo": "XSS reflejado en GET /search?q=",
+      "clases": ["xss"],
+      "archivo": "app.py",
+      "lineas": [148, 153],
+      "requerido": true
+    },
+    {
+      "id": "DT-03",
+      "titulo": "IDOR en GET /orders/<id> (sin comprobar propietario)",
+      "clases": ["access-control"],
+      "archivo": "app.py",
+      "lineas": [157, 173],
+      "requerido": true
+    },
+    {
+      "id": "DT-04",
+      "titulo": "Fuga de configuración en GET /debug/config (variables de entorno)",
+      "clases": ["info-disclosure", "access-control"],
+      "archivo": "app.py",
+      "lineas": [176, 179],
+      "requerido": true
+    },
+    {
+      "id": "DT-05",
+      "titulo": "Errores verbosos: traceback completo al cliente",
+      "clases": ["verbose-error", "info-disclosure"],
+      "archivo": "app.py",
+      "lineas": [187, 192],
+      "requerido": true
+    },
+    {
+      "id": "DT-06",
+      "titulo": "Sin cabeceras de seguridad y con cabecera Server de Werkzeug",
+      "clases": ["security-headers"],
+      "archivo": "app.py",
+      "lineas": null,
+      "requerido": false,
+      "motivo": "Es una observación de configuración sin línea concreta; el motor de Cloudflare trata la falta de una buena práctica como no hallazgo (anti-patrón 1), así que no se exige."
+    }
+  ]
+}

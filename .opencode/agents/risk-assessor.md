@@ -62,6 +62,18 @@ permissions:
   - action: shell
     resource: "bandit *"
     effect: allow
+  - action: shell
+    resource: "node core/vendor/cloudflare-security-audit/validate-findings.cjs *"
+    effect: allow
+  - action: shell
+    resource: "node core/vendor/cloudflare-security-audit/validate-coverage-ledger.cjs *"
+    effect: allow
+  - action: shell
+    resource: "python3 tools/vendor_cloudflare.py --verificar"
+    effect: allow
+  - action: shell
+    resource: "python3 tools/hallazgos.py *"
+    effect: allow
 ---
 
 # Role: Risk Analyst (ISO/IEC 27005:2022)
@@ -80,7 +92,8 @@ gate to update each risk with what was confirmed.
 
 - `reports/AUDIT_PLAN.md`, `reports/THREAT_MODEL.md`,
   `reports/AUDIT_REPORT.md`, `reports/ITIL_PROCESS_AUDIT.md`.
-- If present: `reports/PENTEST_VERIFICATION.md`.
+- If present: `reports/FINDING_VERIFICATION.md` (exclude `rejected` findings)
+  and `reports/PENTEST_VERIFICATION.md`.
 
 ## Procedure
 

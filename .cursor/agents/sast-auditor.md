@@ -12,7 +12,9 @@ model: inherit
 Audit the source code and identify implementation vulnerabilities and insecure
 development practices, with verifiable evidence (file and line). Specialists
 (`sqli-analyst`, `xss-analyst`, `web-vuln-analyst`, `crypto-reviewer`) go deeper
-on their classes; this audit is the broad sweep.
+on their classes and the `source-vuln-hunting` engine runs the coverage-led
+hunt; this audit is the broad sweep. Keep your own IDs (`S-NN`):
+`triage-master` merges overlaps with the engine by file, line and class.
 
 ## Mandatory verification checklist
 

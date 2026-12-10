@@ -48,6 +48,8 @@ directive. Answer in the user's language.
    | Cryptography, encryption, passwords, hashing, tokens, JWT, keys | `crypto-reviewer` |
    | Logs, detection, monitoring, auth/app/network/web server/OS logs | `log-auditor` |
    | Secrets, general code review, OWASP, CWE | `sast-auditor` |
+   | Deep code audit, hunt vulnerabilities, coverage ledger, Cloudflare engine | `source-vuln-hunting` skill (full audit mode) → `finding-verifier` |
+   | Is it a false positive?, double-check, refute or re-check a finding in code (static) | `finding-verifier` |
    | Threat model, STRIDE, architecture, trust boundaries | `threat-modeler` |
    | Security requirements, SQUARE, abuse cases | `square-requirements` |
    | CIA triad, Saltzer & Schroeder, design principles, SDLC | `sdlc-security-lead` |
@@ -56,7 +58,7 @@ directive. Answer in the user's language.
    | ISO 19011, compliance, audit report | `audit-program-lead` |
    | Network, ports, services, TLS, certificates (live) | `sandbox-manager` → `network-auditor` |
    | Headers, CORS, cookies, APIs, BOLA, live web testing | `sandbox-manager` → `web-dast-tester` |
-   | Confirm, verify or prove a finding, PoC | `sandbox-manager` → `exploit-tester` |
+   | Confirm, verify or prove a finding live, PoC | `sandbox-manager` → `exploit-tester` |
    | Fix, patch, correct | Remediation gate → `secfix-patcher` → `regression-qa` |
 
 3. **Resolve dependencies.**
@@ -81,9 +83,10 @@ directive. Answer in the user's language.
    agent `skipped` with the reason "not requested". Write the routing decision
    (request, matched intents, agents) in the "Blocks and decisions" table.
 
-7. **Consolidate.** If two or more analysts produced findings, run
-   `triage-master`. If there are findings, run `risk-assessor` to sort them by
-   severity with recommendations.
+7. **Consolidate and verify.** If two or more analysts produced findings, run
+   `triage-master`. Then run `finding-verifier` on the findings (fresh
+   context, tries to refute each one). If findings survive, run
+   `risk-assessor` to sort them by severity with recommendations.
 
 8. **Remediation gate.** If there are findings, show the recommendations by
    severity and ask: **"Do you want to fix the vulnerabilities found?
@@ -95,8 +98,10 @@ directive. Answer in the user's language.
 
 | Request | Agents run |
 |---------|------------|
-| "Is there SQL injection in the search?" | `attack-surface-mapper` (search) → `sqli-analyst` → `risk-assessor` |
-| "Check XSS and the CSP" | `attack-surface-mapper` → `xss-analyst` → `output-encoding-csp-reviewer` → `triage-master` → `risk-assessor` |
+| "Is there SQL injection in the search?" | `attack-surface-mapper` (search) → `sqli-analyst` → `finding-verifier` → `risk-assessor` |
+| "Check XSS and the CSP" | `attack-surface-mapper` → `xss-analyst` → `output-encoding-csp-reviewer` → `triage-master` → `finding-verifier` → `risk-assessor` |
+| "Is S-03 a false positive?" | `finding-verifier` |
+| "Hunt for vulnerabilities in `src/billing/`" | `source-vuln-hunting` (scoped, `quick`) → `finding-verifier` → `risk-assessor` |
 | "Are passwords stored safely?" | `crypto-reviewer` → `risk-assessor` |
 | "Scan the open ports" | `sandbox-manager` → `network-auditor` → `risk-assessor` → teardown |
 | "Is it secure?" | Ask which topics to cover |

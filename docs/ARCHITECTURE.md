@@ -55,7 +55,9 @@ metadata:
 ```
 
 Se genera el mismo `SKILL.md` en las cuatro ubicaciones; el token `{{CORE}}` del
-cuerpo se sustituye por el prefijo correspondiente.
+cuerpo se sustituye por el prefijo correspondiente y `{{TOOLS}}` por el
+directorio de herramientas hermano (`tools` en este repo,
+`.sec-agent-matrix/tools` al instalar).
 
 ### Comando
 
@@ -104,7 +106,9 @@ difiere, falla con el archivo exacto. CI ejecuta `build` y comprueba que
 
 `install --target <dir>`:
 
-1. Copia `core/` a `<dir>/.sec-agent-matrix/core/`.
+0. Verifica `core/vendor/` contra `ORIGEN.md`; si no coincide, no instala.
+1. Copia `core/` a `<dir>/.sec-agent-matrix/core/` y `hallazgos.py` y
+   `vendor_cloudflare.py` a `<dir>/.sec-agent-matrix/tools/`.
 2. Genera adaptadores con prefijo `.sec-agent-matrix/core`.
 3. Detecta conflictos: si un archivo existe y no está en el manifiesto previo,
    exige `--force`.
@@ -131,6 +135,24 @@ mantiene la riqueza de cada host con una sola fuente.
 3. Añade las rutas en `build_files`.
 4. Añade el chequeo en `doctor` y la documentación en `docs/COMPATIBILITY.md`.
 5. Añade un test de formato (por ejemplo, parsear el TOML con `tomllib`).
+
+## Código de terceros: motor de Cloudflare
+
+`core/vendor/cloudflare-security-audit/` es una copia literal (MIT) de la skill
+`security-audit` de Cloudflare. No se renderiza a los hosts: la skill
+`source-vuln-hunting` la referencia por ruta.
+
+- `tools/vendor_cloudflare.py --repo <clon> --commit <sha>` lee el commit con
+  `git ls-tree`/`cat-file` (sin objetos de reemplazo, hooks ni fsmonitor),
+  rechaza commits con menos de 14 días (la fecha más reciente entre autor y
+  committer), symlinks y submódulos, y escribe `ORIGEN.md` con el SHA-256 de
+  cada archivo.
+- `validate` e `install` comparan cada archivo con esos hashes; un archivo
+  cambiado, agregado o faltante hace fallar `make check` y CI.
+- En OpenCode, los agentes `read-only` solo pueden ejecutar, además de las
+  lecturas habituales, los dos validadores vendorizados,
+  `vendor_cloudflare.py --verificar` y `hallazgos.py` (cuyo `-o` solo escribe
+  bajo `reports/`).
 
 ## Seguridad del propio toolchain
 

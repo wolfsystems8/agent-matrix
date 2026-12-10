@@ -18,7 +18,7 @@ task, read and follow `core/ethics/ETHICAL_DIRECTIVE.md`.
 - Sandbox: `core/sandbox/docker-compose.sandbox.yml` (internal network, no
   egress, source mounted read-only).
 - Available skills: `security-task-router`, `security-audit-pipeline`,
-  `iso-audit-lifecycle`,
+  `iso-audit-lifecycle`, `source-vuln-hunting`,
   `risk-assessment-iso27005`, `itil-process-audit`, `sdlc-security`,
   `injection-xss-analysis`, `web-vuln-identification`, `crypto-review`,
   `output-encoding-csp`, `security-log-analysis`, `threat-modeling`,
@@ -29,7 +29,8 @@ task, read and follow `core/ethics/ETHICAL_DIRECTIVE.md`.
   A target outside `sandbox_net` is never tested.
 
 Commands (Claude Code, Cursor, OpenCode): `/sec-task`, `/sec-iso-audit`,
-`/sec-sdlc`, `/sec-audit`, `/sec-pentest`, `/sec-fix`, `/sec-pipeline`. In Codex,
-invoke the skills `$security-task-router`, `$iso-audit-lifecycle`,
-`$sdlc-security` or `$security-audit-pipeline`.
+`/sec-sdlc`, `/sec-audit`, `/sec-diff`, `/sec-pentest`, `/sec-fix`,
+`/sec-pipeline`. In Codex, invoke the skills `$security-task-router`,
+`$iso-audit-lifecycle`, `$sdlc-security`, `$source-vuln-hunting` (also for a
+diff) or `$security-audit-pipeline`.
 <!-- sec-agent-matrix:end -->

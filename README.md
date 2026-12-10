@@ -5,12 +5,13 @@
 **Skills y agentes de seguridad para agentes de código con IA.**
 Clónalo una vez y úsalo en **Claude Code, OpenCode, Codex y Cursor**.
 
-![Versión](https://img.shields.io/badge/versión-0.1.0-6f42c1)
+![Versión](https://img.shields.io/badge/versión-0.2.0-6f42c1)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-green)
 ![Python](https://img.shields.io/badge/python-3.9%2B-3776ab)
 ![Dependencias](https://img.shields.io/badge/dependencias-0-brightgreen)
-![Agentes](https://img.shields.io/badge/agentes-21-blue)
-![Skills](https://img.shields.io/badge/skills-19-orange)
+![Agentes](https://img.shields.io/badge/agentes-22-blue)
+![Skills](https://img.shields.io/badge/skills-20-orange)
+![Motor](https://img.shields.io/badge/motor-Cloudflare_security--audit_(MIT)-f38020)
 
 ![Claude Code](https://img.shields.io/badge/Claude_Code-✓-d97757)
 ![OpenCode](https://img.shields.io/badge/OpenCode-✓-1f6feb)
@@ -20,8 +21,9 @@ Clónalo una vez y úsalo en **Claude Code, OpenCode, Codex y Cursor**.
 </div>
 
 Las skills codifican el flujo que seguiría un equipo de seguridad: modelar
-amenazas, revisar el código, verificar en un sandbox aislado y parchear con
-pruebas. Están empaquetadas para que el agente las siga igual en cada fase y
+amenazas, buscar vulnerabilidades en el código con el motor de auditoría de
+Cloudflare, intentar refutar cada hallazgo, verificar en un sandbox aislado y
+parchear con pruebas. Están empaquetadas para que el agente las siga igual en cada fase y
 con **gates humanos** entre ellas.
 
 > ⚠️ **Uso autorizado únicamente.** Audita sistemas propios o con autorización
@@ -36,18 +38,21 @@ con **gates humanos** entre ellas.
 │ Scope     │    │ Plan 19011   │    │ Sandbox       │     │ Patcher      │    │ Informe   │
 │ Autoriza- │    │ Mapa agentes │    │ Red / TLS     │     │ Parches      │    │ 19011     │
 │ ción      │    │ CIA·S&S      │    │ DAST web/API  │     │ mínimos      │    │ Teardown  │
-│           │    │ SQUARE/STRIDE│    │ PoCs éticas   │     │ Regresión QA │    │ Repo      │
-│           │───▶│ SQLi·XSS·CSRF│─◆─▶│ Confirmación  │─ ◆ ─▶│ Re-PoC       │───▶│ limpio    │
-│ reports/  │    │ Cripto·CSP   │GATE│ Logs sandbox  │ GATE │              │    │           │
-│           │    │ Logs·ITIL 4  │ 1  │               │  2   │              │    │           │
-│           │    │ Riesgos 27005│    │               │      │              │    │           │
+│           │    │ SQUARE/STRIDE│    │ PoCs éticas   │     │ Regresión QA │    │ SARIF     │
+│           │───▶│ Motor CF ×1-2│─◆─▶│ Confirmación  │─ ◆ ─▶│ Re-PoC       │───▶│ (opc.)    │
+│ reports/  │    │ SQLi·XSS·CSRF│GATE│ Logs sandbox  │ GATE │              │    │ Repo      │
+│           │    │ Cripto·CSP   │ 1  │               │  2   │              │    │ limpio    │
+│           │    │ Triage·      │    │               │      │              │    │           │
+│           │    │ Verificador  │    │               │      │              │    │           │
+│           │    │ ITIL·27005   │    │               │      │              │    │           │
 └───────────┘    └──────────────┘    └───────────────┘     └──────────────┘    └───────────┘
    escribe          solo lectura        solo lectura +        escribe código       solo lectura
    reports/         + reports/          reports/ + sandbox    (solo con "sí")
 ```
 
-**◆ Gate 1:** revisas el registro de riesgos ordenado por severidad y apruebas
-la Fase 2 (si el plan la requiere).
+**◆ Gate 1:** revisas el registro de riesgos ordenado por severidad (solo con
+los hallazgos que sobrevivieron a `finding-verifier`) y apruebas la Fase 2 (si
+el plan la requiere).
 **◆ Gate 2:** ves las recomendaciones por severidad y respondes
 *"¿Deseas corregir las vulnerabilidades halladas? (sí/no)"*. Con **no**, el
 código no se toca.
@@ -103,16 +108,18 @@ pruebas dinámicas.
 
 | Herramienta | Invocación |
 |-------------|------------|
-| **Claude Code** | `/sec-task` · `/sec-iso-audit` · `/sec-sdlc` · `/sec-audit` · `/sec-pentest` · `/sec-fix` · `/sec-pipeline` |
-| **OpenCode** | `/sec-task` · `/sec-iso-audit` · `/sec-sdlc` · `/sec-audit` · `/sec-pentest` · `/sec-fix` · `/sec-pipeline` |
-| **Codex** | `Usa la skill $security-task-router` · `$iso-audit-lifecycle` · `$sdlc-security` · `$security-audit-pipeline` |
-| **Cursor** | `/sec-task` · `/sec-iso-audit` · `/sec-sdlc` · `/sec-audit` · `/threat-modeler` |
+| **Claude Code** | `/sec-task` · `/sec-iso-audit` · `/sec-sdlc` · `/sec-audit` · `/sec-diff` · `/sec-pentest` · `/sec-fix` · `/sec-pipeline` |
+| **OpenCode** | `/sec-task` · `/sec-iso-audit` · `/sec-sdlc` · `/sec-audit` · `/sec-diff` · `/sec-pentest` · `/sec-fix` · `/sec-pipeline` |
+| **Codex** | `Usa la skill $security-task-router` · `$iso-audit-lifecycle` · `$sdlc-security` · `$source-vuln-hunting` · `$security-audit-pipeline` |
+| **Cursor** | `/sec-task` · `/sec-iso-audit` · `/sec-sdlc` · `/sec-audit` · `/sec-diff` · `/threat-modeler` |
 
 | Ciclo | Comando | Qué hace |
 |-------|---------|----------|
 | Tarea puntual | `/sec-task <petición>` | Ejecuta solo los agentes que la petición necesita (p. ej. *"revisa XSS en el login"*) y termina en el gate sí/no |
 | Auditoría de sistemas | `/sec-iso-audit` | ISO 19011 de inicio a seguimiento, riesgos ISO 27005 ordenados por severidad, procesos ITIL 4 |
 | Seguridad en el SDLC | `/sec-sdlc` | CIA, Saltzer & Schroeder, SQUARE/STRIDE, SQLi, XSS, fuerza bruta, path traversal, CSRF, cripto, encoding/CSP, logs |
+| Auditoría de código | `/sec-audit` | Modelo de amenazas, motor de Cloudflare, SAST, triage CVSS y verificación independiente |
+| Revisión de un PR | `/sec-diff <base> <head>` | Solo los cambios entre dos refs y sus llamadores directos; mismos agentes; salida SARIF |
 | Completo | `/sec-pipeline` | Ambos ciclos + pentest en sandbox + gate "¿corregir? sí/no" |
 
 El entregable final de cada auditoría es el **informe unificado**
@@ -146,7 +153,7 @@ a `AGENTS.md` y `CLAUDE.md`.
 
 ### Skills globales en OpenCode
 
-Carga las 19 skills en cualquier proyecto desde
+Carga las 20 skills en cualquier proyecto desde
 `~/.config/opencode/opencode.jsonc`:
 
 ```jsonc
@@ -179,6 +186,7 @@ subagentes; en Codex no existen comandos y se usan las skills.
                           │  tools/secmatrix.py      │
                           │  build · validate ·      │
                           │  install · doctor        │
+                          │  (+ hashes core/vendor)  │
                           └────────────┬─────────────┘
               ┌───────────────┬────────┴───────┬────────────────┐
               ▼               ▼                ▼                ▼
@@ -218,6 +226,7 @@ Modelo de datos: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 | 1 | `output-encoding-csp-reviewer` | read-only | `ENCODING_CSP_REVIEW.md` (5 contextos, CSP None/Low/Medium/Strict) |
 | 1 | `log-auditor` | read-only | `LOG_AUDIT.md` (auth, app, red, web, SO) |
 | 1 | `triage-master` | read-only | `AUDIT_REPORT.md` |
+| 1 | `finding-verifier` | read-only | `FINDING_VERIFICATION.md` (confirmado / necesita validación / rechazado) |
 | 1 | `itil-process-auditor` | read-only | `ITIL_PROCESS_AUDIT.md` |
 | 1 | `risk-assessor` | read-only | `RISK_REGISTER.md` (ISO 27005) |
 | 2 | `sandbox-manager` | sandbox | `SANDBOX_STATUS.md` |
@@ -247,6 +256,7 @@ Cursor y Codex con instrucciones más el gate humano.
 | `security-log-analysis` | Logs de autenticación, aplicación, red, servidor web y SO |
 | `security-audit-pipeline` | Auditoría completa con gates |
 | `threat-modeling` | STRIDE sobre arquitectura |
+| `source-vuln-hunting` | Motor de búsqueda de la fase 1 (auditoría completa de Cloudflare, una o dos pasadas) y modo guía para preguntas puntuales |
 | `sast-code-audit` | Revisión estática con CWE/ASVS |
 | `vulnerability-triage` | Consolidar y puntuar CVSS v3.1 |
 | `sandbox-pentest` | Fase 2 completa |
@@ -254,6 +264,58 @@ Cursor y Codex con instrucciones más el gate humano.
 | `web-api-dast` | Cabeceras, CORS, cookies, API |
 | `security-remediation` | Parches mínimos |
 | `security-regression-qa` | Tests + re-PoC + cierre |
+
+## 🔎 Motor de Cloudflare
+
+La búsqueda en el código de la Fase 1 usa la skill
+[`security-audit`](https://github.com/cloudflare/security-audit-skill) de
+Cloudflare (licencia MIT, © 2025-2026 Cloudflare, Inc.), copiada sin cambios en
+[`core/vendor/cloudflare-security-audit/`](core/vendor/cloudflare-security-audit/)
+con su `LICENSE`. [`ORIGEN.md`](core/vendor/cloudflare-security-audit/ORIGEN.md)
+registra el repositorio, el commit (`c1c8a8c`, 2026-09-14), la fecha y el
+SHA-256 de cada archivo.
+
+La skill `source-vuln-hunting` sigue su *Full audit mode* (reconocimiento,
+coverage ledger, hunting por clases de ataque, validación por refutación,
+verificación de registros y reporte) con estas adaptaciones:
+
+- El alcance sale de `reports/ENGAGEMENT_SCOPE.md` y la directiva ética manda
+  sobre la metodología vendorizada.
+- La salida va a `reports/<engagement>/motor-cloudflare/run-<N>/`, que git
+  ignora; los validadores `validate-findings.cjs` y
+  `validate-coverage-ledger.cjs` se ejecutan sobre ella (requieren Node).
+- La Fase 1 no ejecuta código del objetivo: lo que necesita ejecución queda
+  `needs_validation` y pasa al sandbox de la Fase 2.
+- En objetivos de riesgo alto se hacen **dos pasadas independientes** (Cloudflare
+  mide que una sola encuentra cerca de la mitad) y se unen con
+  `tools/hallazgos.py unir`.
+- `finding-verifier` intenta refutar cada hallazgo antes de que `triage-master`
+  y `risk-assessor` lo den por bueno.
+- Para preguntas puntuales se usa el modo guía, que no escribe archivos.
+
+```bash
+python3 tools/hallazgos.py unir run-1/findings.json run-2/findings.json reports/SAST_RAW_FINDINGS.md -o reports/<eng>/motor-cloudflare/HALLAZGOS_UNIDOS.json
+python3 tools/hallazgos.py sarif reports/<eng>/motor-cloudflare/HALLAZGOS_UNIDOS.json -o reports/<eng>/findings.sarif
+python3 tools/hallazgos.py recall <findings.json> --esperados tests/bench/demo-target.json
+```
+
+`-o` solo escribe bajo `reports/`; para otro destino usa la salida estándar.
+
+### Actualizar el motor
+
+```bash
+git clone https://github.com/cloudflare/security-audit-skill /tmp/cf
+python3 tools/vendor_cloudflare.py --repo /tmp/cf --commit <sha>
+python3 tools/vendor_cloudflare.py --verificar
+make check
+```
+
+La herramienta lee el contenido del commit con `git ls-tree`/`cat-file` (no el
+árbol de trabajo), rechaza commits con **menos de 14 días**, symlinks y
+submódulos, y reescribe `ORIGEN.md`. No edites la copia a mano:
+`secmatrix.py validate` (y CI) falla si un archivo no coincide con su hash, e
+`install` se niega a instalar una copia alterada. Revisa el diff del motor
+antes de hacer commit: es contenido de terceros que leen tus agentes.
 
 ## 🐳 Sandbox
 
@@ -306,15 +368,18 @@ Guía completa: [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`docs/USAGE.md`](docs/U
 ```text
 sec-agent-matrix/
 ├── core/                       ← fuente única
-│   ├── agents/                 ← 21 agentes (00-audit-program, 01-ssdlc, 02-pentest, 03-remediation)
-│   ├── skills/                 ← 19 skills portables
-│   ├── commands/               ← 7 comandos /sec-*
+│   ├── agents/                 ← 22 agentes (00-audit-program, 01-ssdlc, 02-pentest, 03-remediation)
+│   ├── skills/                 ← 20 skills portables
+│   ├── commands/               ← 8 comandos /sec-*
+│   ├── vendor/                 ← motor de Cloudflare (copia literal, MIT, con hashes)
 │   ├── ethics/                 ← directiva global
 │   ├── pipeline/               ← orquestador
 │   ├── formatters/             ← plantillas de reportes
 │   └── sandbox/                ← compose, runner, scripts
 ├── tools/secmatrix.py          ← generador / instalador / validador
-├── tests/                      ← unittest sin dependencias
+├── tools/hallazgos.py          ← unir pasadas, SARIF y recall
+├── tools/vendor_cloudflare.py  ← vendorizar y verificar el motor
+├── tests/                      ← unittest sin dependencias (+ bench/ del demo-target)
 ├── docs/                       ← arquitectura, compatibilidad, uso
 ├── reports/                    ← salida de auditorías
 ├── .claude/ .opencode/ .codex/ .agents/ .cursor/   ← generados
@@ -333,6 +398,14 @@ sec-agent-matrix/
    flujos se invocan como skills (`$security-audit-pipeline`).
 4. Los formatos de configuración de cada herramienta cambian; revisa
    [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) y regenera tras actualizar.
+5. **Motor de Cloudflare:** sus validadores necesitan Node.js; sin Node la
+   corrida queda `incomplete` y la fila `blocked`. En la Fase 1 trabaja solo
+   sobre el código, así que casi todo sale como `needs_validation` hasta que la
+   Fase 2 lo confirma en el sandbox. Una o dos pasadas no garantizan cobertura
+   completa.
+6. **SARIF:** `hallazgos.py` asigna la severidad de GitHub por regla (clase de
+   vulnerabilidad), tomando la mayor de sus resultados; el nivel de cada
+   resultado sí refleja su propia severidad.
 
 ## 📄 Licencia
 

@@ -62,6 +62,18 @@ permissions:
   - action: shell
     resource: "bandit *"
     effect: allow
+  - action: shell
+    resource: "node core/vendor/cloudflare-security-audit/validate-findings.cjs *"
+    effect: allow
+  - action: shell
+    resource: "node core/vendor/cloudflare-security-audit/validate-coverage-ledger.cjs *"
+    effect: allow
+  - action: shell
+    resource: "python3 tools/vendor_cloudflare.py --verificar"
+    effect: allow
+  - action: shell
+    resource: "python3 tools/hallazgos.py *"
+    effect: allow
   - action: subagent
     resource: "sdlc-security-lead"
     effect: allow
@@ -97,6 +109,9 @@ permissions:
     effect: allow
   - action: subagent
     resource: "triage-master"
+    effect: allow
+  - action: subagent
+    resource: "finding-verifier"
     effect: allow
   - action: subagent
     resource: "itil-process-auditor"
@@ -184,6 +199,7 @@ Apply them to every decision and state them in the plan:
    | `output-encoding-csp-reviewer` | There are web responses (HTML, JSON) or configured headers |
    | `log-auditor` | There is logging configuration or logs in scope |
    | `triage-master` | Any Phase 1 specialist produces findings |
+   | `finding-verifier` | `triage-master` produced findings (always before Gate 1) |
    | `itil-process-auditor` | There is CI/CD, deployment, runbooks, IaC or change management |
    | `risk-assessor` | Always (ISO 27005 risk register) |
    | `sandbox-manager` | Any Phase 2 agent is required |
@@ -193,6 +209,12 @@ Apply them to every decision and state them in the plan:
 
    Every `No` carries the reason and the evidence of absence. Do not mark `Yes`
    for completeness: a specialist with no surface to audit is noise.
+
+   Also decide the **source hunting engine** (`source-vuln-hunting` skill,
+   vendored Cloudflare full audit mode): `Yes` whenever there is first-party
+   source code. Set its profile (`quick`, `standard`, `deep`) and mark
+   **two independent passes** when the target is high risk (authentication,
+   payments, multi-tenant data, public APIs) or large.
 5. **Audit plan (6.3.2).** Write `reports/AUDIT_PLAN.md`.
 
 ## Procedure — close

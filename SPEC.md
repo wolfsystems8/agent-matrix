@@ -11,9 +11,12 @@ skill, y obtiene los reportes de cada fase sin editar archivos por herramienta.
 
 ## Requisitos funcionales
 
-1. Nueve agentes: 3 de SSDLC, 4 de pentest y 2 de remediación.
-2. Nueve skills portables que orquestan el flujo y las sub-tareas.
-3. Cuatro comandos (`/sec-audit`, `/sec-pentest`, `/sec-fix`, `/sec-pipeline`).
+1. Veintidós agentes: 16 de auditoría y SSDLC (fase 1, incluido
+   `finding-verifier`), 4 de pentest y 2 de remediación.
+2. Veinte skills portables que orquestan el flujo y las sub-tareas, incluida
+   `source-vuln-hunting`, el motor de búsqueda de la fase 1.
+3. Ocho comandos (`/sec-task`, `/sec-iso-audit`, `/sec-sdlc`, `/sec-audit`,
+   `/sec-diff`, `/sec-pentest`, `/sec-fix`, `/sec-pipeline`).
 4. Generación nativa por host:
    - Claude Code: `.claude/agents`, `.claude/skills`, `.claude/commands`.
    - Cursor: `.cursor/agents`, `.cursor/skills`, `.cursor/commands`, `.cursor/rules`.
@@ -23,6 +26,11 @@ skill, y obtiene los reportes de cada fase sin editar archivos por herramienta.
 6. Validador de estructura, duplicados y deriva entre fuente y adaptadores.
 7. Sandbox Docker con red interna, sin egreso y sin privilegios.
 8. Tests sin dependencias externas y CI que verifique la sincronización.
+9. Motor de búsqueda de terceros (skill `security-audit` de Cloudflare, MIT)
+   vendorizado sin cambios en `core/vendor/`, fijado a un commit con al menos
+   14 días y verificado por hash en `validate` e `install`.
+10. Herramienta de hallazgos (`tools/hallazgos.py`): unir pasadas, exportar
+    SARIF 2.1.0 y medir recall contra `tests/bench/`.
 
 ## No objetivos
 
@@ -41,8 +49,11 @@ core/ethics/                          # guardrails
 core/pipeline/                        # orquestador
 core/formatters/                      # plantillas
 core/sandbox/                         # compose + runner
+core/vendor/cloudflare-security-audit # motor de Cloudflare (copia literal + ORIGEN.md)
 tools/secmatrix.py                    # build/validate/install
-tests/                                # unittest
+tools/vendor_cloudflare.py            # vendorizar / --verificar el motor
+tools/hallazgos.py                    # unir / sarif / recall
+tests/                                # unittest + bench/ + fixtures/
 ```
 
 ## Comandos
@@ -75,14 +86,18 @@ make install TARGET=../mi-app
 - **Always:** editar `core/`; ejecutar `make check`; respetar la directiva ética.
 - **Ask first:** añadir dependencias, cambiar el esquema de frontmatter, modificar
   el compose o el modelo de permisos.
-- **Never:** commitear secretos; editar adaptadores generados; añadir pruebas
-  dinámicas contra hosts no autorizados; silenciar tests.
+- **Never:** commitear secretos; editar adaptadores generados o la copia
+  vendorizada; añadir pruebas dinámicas contra hosts no autorizados; silenciar
+  tests.
 
 ## Criterios de aceptación
 
-- [x] `build` produce 182 archivos deterministas.
-- [x] `validate` pasa sin errores ni avisos.
-- [x] Los 21 TOML de Codex parsean con `tomllib`.
+- [x] `build` produce 193 archivos deterministas.
+- [x] `validate` pasa sin errores ni avisos y verifica los hashes de `core/vendor/`.
+- [x] Los 22 TOML de Codex parsean con `tomllib`.
+- [x] `vendor_cloudflare.py` rechaza commits con menos de 14 días.
+- [x] `hallazgos.py` alcanza recall 1.0 sobre `tests/bench/demo-target.json`
+      con los fixtures de prueba y produce SARIF 2.1.0 estructuralmente válido.
 - [x] `install` crea el layout esperado y es idempotente.
 - [x] Un archivo conflictivo requiere `--force`.
 - [x] `--dry-run` no escribe nada.

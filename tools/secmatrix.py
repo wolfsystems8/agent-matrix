@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -30,6 +31,10 @@ from typing import Iterable
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_NAME = ".secmatrix-manifest.json"
 CORE_TOKEN = "{{CORE}}"
+TOOLS_TOKEN = "{{TOOLS}}"
+# Herramientas que viajan con la instalación (`.sec-agent-matrix/tools/`): las
+# usan las skills (motor de Cloudflare, unión de pasadas, SARIF).
+INSTALLED_TOOLS = ("hallazgos.py", "vendor_cloudflare.py")
 TOOLS = ("claude", "cursor", "codex", "opencode")
 AUTHORITIES = {"read-only", "sandbox", "write"}
 TOOL_NAMES = {"read", "search", "write", "edit", "shell"}
@@ -54,6 +59,25 @@ READ_ONLY_SHELL = (
     "bandit *",
 )
 
+
+
+def read_only_engine_shell(core: str) -> tuple[str, ...]:
+    """Comandos del motor de búsqueda permitidos a los agentes read-only.
+
+    Los validadores vendorizados solo leen archivos (verificados por hash en
+    `validate`), `vendor_cloudflare.py --verificar` solo compara hashes y
+    `hallazgos.py` solo escribe con `-o` bajo `reports/`.
+    """
+    tools = tools_prefix(core)
+    vendor = f"{core}/vendor/cloudflare-security-audit"
+    return (
+        f"node {vendor}/validate-findings.cjs *",
+        f"node {vendor}/validate-coverage-ledger.cjs *",
+        f"python3 {tools}/vendor_cloudflare.py --verificar",
+        f"python3 {tools}/hallazgos.py *",
+    )
+
+
 AGENT_DIR = "core/agents"
 SKILL_DIR = "core/skills"
 COMMAND_DIR = "core/commands"
@@ -75,6 +99,22 @@ def sha256(text: str) -> str:
 
 def rel(path: Path, base: Path = ROOT) -> str:
     return path.resolve().relative_to(base.resolve()).as_posix()
+
+
+def vendor_errors(root: Path) -> list[str]:
+    """Integridad de ``core/vendor/`` contra los hashes de ``ORIGEN.md``.
+
+    Reutiliza ``tools/vendor_cloudflare.py`` (misma lógica que ``--verificar``)
+    cargándolo por ruta, para que funcione también al importar este módulo
+    desde los tests.
+    """
+    path = Path(__file__).resolve().parent / "vendor_cloudflare.py"
+    spec = importlib.util.spec_from_file_location("secmatrix_vendor_cloudflare", path)
+    if spec is None or spec.loader is None:
+        return [f"no se pudo cargar {path.name}"]
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.verificar(root)
 
 
 def parse_scalar(value: str):
@@ -309,7 +349,7 @@ def render_agent_opencode(
     if agent.authority == "read-only":
         # La última regla que coincide gana: denegar shell y permitir lecturas.
         permissions.append(("shell", "*", "deny"))
-        for pattern in READ_ONLY_SHELL:
+        for pattern in READ_ONLY_SHELL + read_only_engine_shell(core):
             permissions.append(("shell", pattern, "allow"))
     else:
         permissions.append(("shell", "*", "allow"))
@@ -349,6 +389,7 @@ ORCHESTRATOR_SUBAGENTS: tuple[str, ...] = (
     "output-encoding-csp-reviewer",
     "log-auditor",
     "triage-master",
+    "finding-verifier",
     "itil-process-auditor",
     "risk-assessor",
     "sandbox-manager",
@@ -390,9 +431,15 @@ def render_agent_body(agent: Agent, core: str) -> str:
     return resolve_core(header, core)
 
 
+def tools_prefix(core: str) -> str:
+    """Directorio de herramientas hermano de ``core`` (``tools`` o ``.sec-agent-matrix/tools``)."""
+    parent = core.rstrip("/").rsplit("/", 1)
+    return f"{parent[0]}/tools" if len(parent) == 2 else "tools"
+
+
 def resolve_core(text: str, core: str) -> str:
-    """Sustituye {{CORE}} y las rutas ``core/...`` por el prefijo de destino."""
-    text = text.replace(CORE_TOKEN, core)
+    """Sustituye {{CORE}}, {{TOOLS}} y las rutas ``core/...`` por el destino."""
+    text = text.replace(CORE_TOKEN, core).replace(TOOLS_TOKEN, tools_prefix(core))
     if core.strip("/") != "core":
         text = re.sub(r"(?<![\w/.-])core/", f"{core}/", text)
     return text
@@ -463,7 +510,7 @@ task, read and follow `{core}/ethics/ETHICAL_DIRECTIVE.md`.
 - Sandbox: `{core}/sandbox/docker-compose.sandbox.yml` (internal network, no
   egress, source mounted read-only).
 - Available skills: `security-task-router`, `security-audit-pipeline`,
-  `iso-audit-lifecycle`,
+  `iso-audit-lifecycle`, `source-vuln-hunting`,
   `risk-assessment-iso27005`, `itil-process-audit`, `sdlc-security`,
   `injection-xss-analysis`, `web-vuln-identification`, `crypto-review`,
   `output-encoding-csp`, `security-log-analysis`, `threat-modeling`,
@@ -474,9 +521,10 @@ task, read and follow `{core}/ethics/ETHICAL_DIRECTIVE.md`.
   A target outside `sandbox_net` is never tested.
 
 Commands (Claude Code, Cursor, OpenCode): `/sec-task`, `/sec-iso-audit`,
-`/sec-sdlc`, `/sec-audit`, `/sec-pentest`, `/sec-fix`, `/sec-pipeline`. In Codex,
-invoke the skills `$security-task-router`, `$iso-audit-lifecycle`,
-`$sdlc-security` or `$security-audit-pipeline`.
+`/sec-sdlc`, `/sec-audit`, `/sec-diff`, `/sec-pentest`, `/sec-fix`,
+`/sec-pipeline`. In Codex, invoke the skills `$security-task-router`,
+`$iso-audit-lifecycle`, `$sdlc-security`, `$source-vuln-hunting` (also for a
+diff) or `$security-audit-pipeline`.
 <!-- sec-agent-matrix:end -->"""
 
 
@@ -717,8 +765,8 @@ def cmd_validate(args: argparse.Namespace) -> int:
         print(f"ERROR: no se pudo cargar core/: {exc}")
         return 1
 
-    if len(agents) != 21:
-        errors.append(f"se esperaban 21 agentes, hay {len(agents)}")
+    if len(agents) != 22:
+        errors.append(f"se esperaban 22 agentes, hay {len(agents)}")
 
     ids: set[str] = set()
     for agent in agents:
@@ -792,11 +840,15 @@ def cmd_validate(args: argparse.Namespace) -> int:
         if not (ROOT / path).exists():
             errors.append(f"falta archivo requerido: {path}")
 
+    # Cadena de suministro: la copia del motor de Cloudflare no se edita a mano.
+    errors.extend(vendor_errors(ROOT))
+
     for root in (".claude", ".cursor", ".codex", ".agents", ".opencode"):
         for path in (ROOT / root).rglob("*"):
             if not path.is_file() or path.suffix not in {".md", ".mdc", ".toml"}:
                 continue
-            if CORE_TOKEN in path.read_text(encoding="utf-8"):
+            content = path.read_text(encoding="utf-8")
+            if CORE_TOKEN in content or TOOLS_TOKEN in content:
                 errors.append(f"token sin resolver en {rel(path)}")
 
     for warning in warnings:
@@ -864,6 +916,14 @@ def cmd_install(args: argparse.Namespace) -> int:
         print(f"  .sec-agent-matrix/core/ ({len(list((ROOT / 'core').rglob('*')))} entradas)")
         return 0
 
+    # 0) No instalar una copia vendorizada alterada (cadena de suministro).
+    tampered = vendor_errors(ROOT)
+    if tampered:
+        for error in tampered:
+            print(f"ERROR: {error}")
+        print("ERROR: core/vendor no coincide con ORIGEN.md; no se instala.")
+        return 1
+
     # 1) Copiar la fuente canónica.
     dest_root = target / ".sec-agent-matrix"
     if dest_root.is_symlink():
@@ -878,6 +938,12 @@ def cmd_install(args: argparse.Namespace) -> int:
     dest_core = dest_root / "core"
     shutil.copytree(ROOT / "core", dest_core, dirs_exist_ok=True)
     shutil.copy2(ROOT / "VERSION", dest_root / "VERSION")
+    dest_tools = dest_root / "tools"
+    if dest_tools.is_symlink():
+        fail(f"{dest_tools} es un symlink; abortando para no escribir fuera del proyecto")
+    dest_tools.mkdir(exist_ok=True)
+    for name in INSTALLED_TOOLS:
+        atomic_write(dest_tools / name, (ROOT / "tools" / name).read_bytes())
 
     # 2) Generar adaptadores.
     written = write_files(target, files, prune=args.prune)

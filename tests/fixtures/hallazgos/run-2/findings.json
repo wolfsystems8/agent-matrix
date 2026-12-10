@@ -1,0 +1,173 @@
+[
+  {
+    "verdict": "confirmed",
+    "fingerprint": "demo:health:open-endpoint",
+    "title": "Health endpoint without authentication",
+    "description": "The health route answers without authentication.",
+    "root_cause": "No authentication on /health.",
+    "intended_behavior": "Health checks stay internal.",
+    "trace": [
+      {
+        "kind": "sink",
+        "file": "app.py",
+        "line": 184,
+        "scope": "health",
+        "description": "Returns a static status."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app.py",
+        "line": 184,
+        "description": "Static payload."
+      }
+    ],
+    "conditions": [],
+    "execution": {
+      "attacker_perspective": "Unauthenticated client.",
+      "payloads": [
+        "GET /health"
+      ],
+      "instructions": [
+        "Call health() locally."
+      ],
+      "observed_result": "Returns status ok."
+    },
+    "remediation": {
+      "strategy": "None needed."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Public by design."
+      },
+      "impact": {
+        "score": "informational",
+        "reason": "No data."
+      },
+      "overall_severity": "informational"
+    },
+    "confidence": {
+      "score": "low",
+      "reason": "Disputed by the other pass."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "demo:login:sql-concatenation",
+    "title": "SQL injection in login",
+    "description": "User input reaches cur.execute through string formatting.",
+    "root_cause": "Query built with % formatting.",
+    "intended_behavior": "Credentials are compared as data, never as SQL.",
+    "trace": [
+      {
+        "kind": "sink",
+        "file": "app.py",
+        "line": 137,
+        "scope": "login",
+        "description": "cur.execute with formatted query."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app.py",
+        "line": 137,
+        "description": "Formatted query executed."
+      }
+    ],
+    "conditions": [],
+    "execution": {
+      "attacker_perspective": "Unauthenticated client.",
+      "payloads": [
+        "username=alice' --"
+      ],
+      "instructions": [
+        "Run login() against a dummy database."
+      ],
+      "observed_result": "Returns the dummy alice row."
+    },
+    "remediation": {
+      "strategy": "Use parameterized queries."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "Public route."
+      },
+      "impact": {
+        "score": "high",
+        "reason": "Authentication bypass."
+      },
+      "overall_severity": "high"
+    },
+    "confidence": {
+      "score": "medium",
+      "reason": "Source trace only plus harness."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "demo:search:reflected-xss",
+    "title": "Reflected XSS in GET /search",
+    "description": "The q parameter is interpolated into HTML without escaping.",
+    "root_cause": "HTML built with % formatting of untrusted input.",
+    "intended_behavior": "The search term is rendered as text.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app.py",
+        "line": 148,
+        "scope": "search",
+        "description": "q comes from the query string."
+      },
+      {
+        "kind": "sink",
+        "file": "app.py",
+        "line": 152,
+        "scope": "search",
+        "description": "q is formatted into the HTML response."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app.py",
+        "line": 152,
+        "description": "Unescaped interpolation into text/html."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "user_interaction",
+        "description": "The victim opens a crafted link."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Anyone who can send a link to a user of the target.",
+      "payloads": [
+        "q=<b>marker</b>"
+      ],
+      "instructions": [
+        "Render search() locally with the payload and inspect the HTML."
+      ],
+      "observed_result": "The marker tag appears unescaped in the response body."
+    },
+    "remediation": {
+      "strategy": "Escape q with markupsafe.escape before formatting."
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "Requires a victim click."
+      },
+      "impact": {
+        "score": "high",
+        "reason": "Script execution in the victim session."
+      },
+      "overall_severity": "high"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Reproduced locally."
+    }
+  }
+]
