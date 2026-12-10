@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -75,6 +76,22 @@ def sha256(text: str) -> str:
 
 def rel(path: Path, base: Path = ROOT) -> str:
     return path.resolve().relative_to(base.resolve()).as_posix()
+
+
+def vendor_errors(root: Path) -> list[str]:
+    """Integridad de ``core/vendor/`` contra los hashes de ``ORIGEN.md``.
+
+    Reutiliza ``tools/vendor_cloudflare.py`` (misma lógica que ``--verificar``)
+    cargándolo por ruta, para que funcione también al importar este módulo
+    desde los tests.
+    """
+    path = Path(__file__).resolve().parent / "vendor_cloudflare.py"
+    spec = importlib.util.spec_from_file_location("secmatrix_vendor_cloudflare", path)
+    if spec is None or spec.loader is None:
+        return [f"no se pudo cargar {path.name}"]
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.verificar(root)
 
 
 def parse_scalar(value: str):
@@ -791,6 +808,9 @@ def cmd_validate(args: argparse.Namespace) -> int:
     ):
         if not (ROOT / path).exists():
             errors.append(f"falta archivo requerido: {path}")
+
+    # Cadena de suministro: la copia del motor de Cloudflare no se edita a mano.
+    errors.extend(vendor_errors(ROOT))
 
     for root in (".claude", ".cursor", ".codex", ".agents", ".opencode"):
         for path in (ROOT / root).rglob("*"):
