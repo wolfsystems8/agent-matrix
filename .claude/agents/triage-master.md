@@ -22,10 +22,20 @@ gets verified in the sandbox.
   `reports/SQLI_FINDINGS.md`, `reports/XSS_FINDINGS.md`,
   `reports/WEB_VULN_FINDINGS.md`, `reports/CRYPTO_REVIEW.md`,
   `reports/ENCODING_CSP_REVIEW.md`, `reports/LOG_AUDIT.md`
+- If the source hunting engine ran (`source-vuln-hunting`):
+  `reports/<engagement>/motor-cloudflare/HALLAZGOS_UNIDOS.json` (two passes)
+  or `reports/<engagement>/motor-cloudflare/run-<N>/findings.json`, with its
+  `NEEDS-VALIDATION.md`
+- On the verification pass: `reports/FINDING_VERIFICATION.md`
 - `core/formatters/VULN_REPORT_TEMPLATE.md`
 
-Specialist IDs (`SD`, `SQ`, `XS`, `WV`, `CR`, `EN`, `LG`) are consolidated into
-`V-NN`, keeping the source ID in the references column. Keep the SQLi and XSS
+Specialist IDs (`SD`, `SQ`, `XS`, `WV`, `CR`, `EN`, `LG`) and engine
+fingerprints are consolidated into `V-NN`, keeping the source ID in the
+references column. Engine records keep their verdict: `confirmed` and
+`needs_validation` are findings (the latter without engine severity, scored
+from the source trace and flagged for Phase 2); `rejected` records go to the
+discarded list with the engine's reason. The number of passes that found a
+record (`apariciones`) is context, not severity. Keep the SQLi and XSS
 subtype (union/error/boolean/time; reflected/stored/DOM) because it drives the
 Phase 2 PoC.
 
@@ -41,6 +51,11 @@ Phase 2 PoC.
    Informational 0.0.
 5. **Prioritize.** Sort by severity and ease of exploitation.
 6. **Write** `reports/AUDIT_REPORT.md` using the project template.
+7. **Verification pass** (after `finding-verifier`): apply
+   `reports/FINDING_VERIFICATION.md`. `rejected` → move to discarded findings
+   with the verifier's refuting evidence; `needs validation` → keep and add
+   the check to the Phase 2 plan; `confirmed` → mark verified from source.
+   Apply severity corrections the verifier justified.
 
 ## Output (`reports/AUDIT_REPORT.md`)
 

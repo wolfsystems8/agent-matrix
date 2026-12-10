@@ -389,6 +389,7 @@ ORCHESTRATOR_SUBAGENTS: tuple[str, ...] = (
     "output-encoding-csp-reviewer",
     "log-auditor",
     "triage-master",
+    "finding-verifier",
     "itil-process-auditor",
     "risk-assessor",
     "sandbox-manager",
@@ -763,8 +764,8 @@ def cmd_validate(args: argparse.Namespace) -> int:
         print(f"ERROR: no se pudo cargar core/: {exc}")
         return 1
 
-    if len(agents) != 21:
-        errors.append(f"se esperaban 21 agentes, hay {len(agents)}")
+    if len(agents) != 22:
+        errors.append(f"se esperaban 22 agentes, hay {len(agents)}")
 
     ids: set[str] = set()
     for agent in agents:

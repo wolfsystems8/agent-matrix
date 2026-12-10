@@ -92,7 +92,8 @@ gate to update each risk with what was confirmed.
 
 - `reports/AUDIT_PLAN.md`, `reports/THREAT_MODEL.md`,
   `reports/AUDIT_REPORT.md`, `reports/ITIL_PROCESS_AUDIT.md`.
-- If present: `reports/PENTEST_VERIFICATION.md`.
+- If present: `reports/FINDING_VERIFICATION.md` (exclude `rejected` findings)
+  and `reports/PENTEST_VERIFICATION.md`.
 
 ## Procedure
 

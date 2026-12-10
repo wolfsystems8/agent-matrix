@@ -28,8 +28,8 @@ SPEC.loader.exec_module(secmatrix)
 class TestCore(unittest.TestCase):
     def test_agents_load(self) -> None:
         agents = secmatrix.load_agents()
-        self.assertEqual(len(agents), 21)
-        self.assertEqual(len({a.id for a in agents}), 21)
+        self.assertEqual(len(agents), 22)
+        self.assertEqual(len({a.id for a in agents}), 22)
         phases = {a.phase for a in agents}
         self.assertEqual(phases, {1, 2, 3})
         expected = {
@@ -48,6 +48,7 @@ class TestCore(unittest.TestCase):
             "threat-modeler",
             "sast-auditor",
             "triage-master",
+            "finding-verifier",
             "sandbox-manager",
             "network-auditor",
             "web-dast-tester",
@@ -99,7 +100,7 @@ class TestCore(unittest.TestCase):
 class TestBuild(unittest.TestCase):
     def test_generated_files_in_sync(self) -> None:
         files = secmatrix.build_files("core", secmatrix.TOOLS)
-        self.assertEqual(len(files), 186)
+        self.assertEqual(len(files), 190)
         for path, content in files.items():
             target = ROOT / path
             self.assertTrue(target.exists(), f"falta {path}")
@@ -537,6 +538,18 @@ class TestAuditLifecycle(unittest.TestCase):
         for agent in secmatrix.load_agents():
             if agent.id != "audit-program-lead" and agent.phase in (1, 2):
                 self.assertIn(f"`{agent.id}`", lead, agent.id)
+
+    def test_finding_verifier_refutes_before_gate_1(self) -> None:
+        agents = {a.id: a for a in secmatrix.load_agents()}
+        verifier = agents["finding-verifier"]
+        self.assertEqual((verifier.phase, verifier.authority), (1, "read-only"))
+        self.assertNotIn("shell", verifier.tools)
+        # Después de triage-master y antes del registro de riesgos (Gate 1).
+        self.assertGreater(verifier.order, agents["triage-master"].order)
+        self.assertLess(verifier.order, agents["risk-assessor"].order)
+        self.assertIn("finding-verifier", secmatrix.ORCHESTRATOR_SUBAGENTS)
+        for text in ("refute", "`confirmed`", "`needs validation`", "`rejected`", "trust boundary", "another layer"):
+            self.assertIn(text, verifier.body, text)
 
     def test_risk_register_is_ordered_by_severity(self) -> None:
         risk = (ROOT / "core/agents/00-audit-program/03-risk-assessor.md").read_text(
