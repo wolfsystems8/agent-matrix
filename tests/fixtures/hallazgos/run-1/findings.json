@@ -1,0 +1,123 @@
+[
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "demo:debug-config:environment-exposure",
+    "title": "GET /debug/config exposes environment variables",
+    "description": "The debug route returns every environment variable of the process.",
+    "claimed_root_cause": "A debug route serializes os.environ without an access check.",
+    "trace": [
+      {
+        "kind": "sink",
+        "file": "app.py",
+        "line": 179,
+        "scope": "debug_config",
+        "description": "os.environ is returned as JSON."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app.py",
+        "line": 176,
+        "description": "The route is registered without authentication."
+      }
+    ],
+    "blockers": [
+      "Whether the deployed environment holds secrets is not visible in source."
+    ],
+    "validation_plan": {
+      "deployment": "Owner checks which variables the deployed process receives."
+    }
+  },
+  {
+    "verdict": "rejected",
+    "fingerprint": "demo:health:open-endpoint",
+    "title": "Unauthenticated health endpoint",
+    "description": "The health route answers without authentication.",
+    "claimed_root_cause": "No authentication on /health.",
+    "trace": [
+      {
+        "kind": "sink",
+        "file": "app.py",
+        "line": 184,
+        "scope": "health",
+        "description": "Returns a static status."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app.py",
+        "line": 184,
+        "description": "Static payload with no data."
+      }
+    ],
+    "reason": "The route returns a constant and crosses no trust boundary."
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "demo:login:sql-concatenation",
+    "title": "SQL injection in POST /login through string formatting",
+    "description": "The login handler formats the username and password into the SQL text, so a crafted username changes the query and authenticates without a valid password.",
+    "root_cause": "The query is built with Python % formatting instead of driver parameters.",
+    "intended_behavior": "Only a matching username and password pair returns a user row.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "app.py",
+        "line": 127,
+        "scope": "login",
+        "description": "username comes from the request form."
+      },
+      {
+        "kind": "propagation",
+        "file": "app.py",
+        "line": 135,
+        "scope": "login",
+        "description": "username is formatted into the SQL text."
+      },
+      {
+        "kind": "sink",
+        "file": "app.py",
+        "line": 137,
+        "scope": "login",
+        "description": "cur.execute runs the attacker-shaped query."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "app.py",
+        "line": 135,
+        "description": "String formatting with %s placeholders inside the query text."
+      }
+    ],
+    "conditions": [],
+    "execution": {
+      "attacker_perspective": "Unauthenticated client of the local sandbox target.",
+      "payloads": [
+        "username=alice' --&password=x"
+      ],
+      "instructions": [
+        "Call login() in a local harness with a dummy database and the payload above."
+      ],
+      "observed_result": "The dummy alice row is returned without the correct password."
+    },
+    "remediation": {
+      "strategy": "Pass username and password as driver parameters to cur.execute.",
+      "code_changes": []
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "Reachable without authentication."
+      },
+      "impact": {
+        "score": "critical",
+        "reason": "Authentication bypass and full read access to the users table."
+      },
+      "overall_severity": "critical"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Reproduced in a local harness with dummy data."
+    }
+  }
+]
