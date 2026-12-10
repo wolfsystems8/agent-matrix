@@ -31,7 +31,12 @@ adaptadores, inclúyelos en el commit: CI verifica que no haya deriva.
    los artefactos generados.
 5. **Seguridad.** No incluyas exploits armados, payloads destructivos ni
    instrucciones para atacar sistemas de terceros.
-6. **Idioma.** Documentación y prompts en español; identificadores en inglés.
+6. **Idioma.** Documentación en español; las definiciones de `core/` (agentes,
+   skills, comandos, pipeline) en inglés para que cualquier modelo las siga
+   (lo comprueba un test); identificadores en inglés.
+7. **Código de terceros.** `core/vendor/` no se edita a mano. Para actualizar
+   el motor de Cloudflare usa `tools/vendor_cloudflare.py` con un commit de al
+   menos 14 días y revisa el diff antes de hacer commit.
 
 ## Añadir un agente
 
@@ -59,7 +64,9 @@ adaptadores, inclúyelos en el commit: CI verifica que no haya deriva.
 1. Crea `core/skills/<id>/SKILL.md`.
 2. `name` debe coincidir con el directorio; incluye una `description` con
    triggers claros.
-3. Documenta workflow, salida y reglas. Usa `{{CORE}}` para rutas de la fuente.
+3. Documenta workflow, salida y reglas. Usa `{{CORE}}` para rutas de la fuente
+   y `{{TOOLS}}` para las herramientas que viajan con la instalación
+   (`hallazgos.py`, `vendor_cloudflare.py`).
 4. Ejecuta `make check`.
 
 ## Añadir un comando

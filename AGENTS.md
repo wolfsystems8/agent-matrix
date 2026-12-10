@@ -5,7 +5,7 @@ seguridad que genera el toolkit).
 
 ## Qué es este repositorio
 
-`sec-agent-matrix` empaqueta 21 agentes y 19 skills de auditoría de seguridad y
+`sec-agent-matrix` empaqueta 22 agentes y 20 skills de auditoría de seguridad y
 genera adaptadores nativos para Claude Code, Cursor, Codex y OpenCode. La fuente
 única está en `core/`; los directorios de herramientas son artefactos generados.
 
@@ -28,7 +28,13 @@ make doctor     # comprueba docker/git/adaptadores
 - `core/pipeline/` — orquestador de fases.
 - `core/formatters/` — plantillas de reportes.
 - `core/sandbox/` — compose, Dockerfile del runner y scripts.
+- `core/vendor/cloudflare-security-audit/` — motor de Cloudflare (MIT), copia
+  literal con `ORIGEN.md`. **No se edita**: se actualiza con
+  `tools/vendor_cloudflare.py`.
 - `tools/secmatrix.py` — build/validate/install/list/doctor/clean.
+- `tools/vendor_cloudflare.py` — vendoriza el motor (commits ≥ 14 días) y
+  `--verificar` los hashes.
+- `tools/hallazgos.py` — unir pasadas, SARIF y recall.
 - `tests/` — unittest sin dependencias.
 - `.claude/`, `.cursor/`, `.codex/`, `.agents/`, `.opencode/` — **generados**.
 
@@ -36,6 +42,7 @@ make doctor     # comprueba docker/git/adaptadores
 
 - **Nunca** edites los adaptadores generados. Edita `core/` y ejecuta `make
   build`.
+- **Nunca** edites `core/vendor/`: `validate` falla si cambia un hash.
 - Mantén la construcción determinista: sin timestamps ni rutas absolutas.
 - No añadas dependencias Python externas.
 - No cambies el esquema de frontmatter sin actualizar

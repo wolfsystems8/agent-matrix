@@ -44,8 +44,42 @@ Lanza el subagente threat-modeler, luego sast-auditor y luego triage-master.
 ### Resultado esperado
 
 - `reports/THREAT_MODEL.md`
+- `reports/<engagement>/motor-cloudflare/run-<N>/` (motor de Cloudflare:
+  `findings.json`, `coverage-ledger.json`, `REPORT.md`)
 - `reports/SAST_RAW_FINDINGS.md`
 - `reports/AUDIT_REPORT.md`
+- `reports/FINDING_VERIFICATION.md` (`finding-verifier`)
+
+El motor necesita Node.js para sus validadores y que git ignore `reports/`.
+Para una pregunta puntual (*"¿esta consulta es inyectable?"*) basta el modo
+guía de `source-vuln-hunting`, que no escribe archivos.
+
+### Revisar un PR
+
+```text
+/sec-diff origin/main HEAD
+```
+
+Analiza solo los archivos del diff y sus llamadores directos con los mismos
+agentes, verifica los hallazgos y exporta
+`reports/<engagement>/diff.sarif`. En Codex: *"Usa la skill
+$source-vuln-hunting en modo diff entre origin/main y HEAD"*.
+
+### Unir pasadas, SARIF y recall
+
+```bash
+python3 tools/hallazgos.py unir reports/<eng>/motor-cloudflare/run-1/findings.json \
+  reports/<eng>/motor-cloudflare/run-2/findings.json reports/SAST_RAW_FINDINGS.md \
+  -o reports/<eng>/motor-cloudflare/HALLAZGOS_UNIDOS.json
+python3 tools/hallazgos.py sarif reports/<eng>/motor-cloudflare/HALLAZGOS_UNIDOS.json \
+  -o reports/<eng>/findings.sarif
+python3 tools/hallazgos.py recall reports/<eng>/motor-cloudflare/run-1/findings.json \
+  --esperados tests/bench/demo-target.json --min-recall 0.8
+```
+
+`recall` mide el motor contra las vulnerabilidades sembradas en
+`core/sandbox/demo-target` (lista en `tests/bench/demo-target.json`). La
+precisión es una cota inferior: un hallazgo fuera de la lista puede ser real.
 
 **Gate 1:** revisa el conteo por severidad y los 5 hallazgos principales. No
 continúes sin aprobar.
@@ -124,6 +158,12 @@ Usa sast-auditor solo en src/auth/ y src/api/. No analices node_modules.
 
 # Priorizar
 Usa triage-master y ordéname los hallazgos por CVSS y facilidad de explotación.
+
+# Refutar antes de actuar
+Usa finding-verifier sobre V-03: ¿es un falso positivo?
+
+# Búsqueda profunda acotada
+Usa la skill source-vuln-hunting en src/billing/ con perfil deep y dos pasadas.
 
 # DAST dirigido
 Usa web-dast-tester para comprobar BOLA en /api/orders/{id} con las cuentas de prueba.
